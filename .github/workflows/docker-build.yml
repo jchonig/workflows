@@ -51,9 +51,11 @@ jobs:
         id: meta
         uses: docker/metadata-action@v6
         with:
+          # Topic branch images go to ghcr.io only; Docker Hub gets the
+          # default branch's tags.
           images: |
-            ghcr.io/jchonig/${{ inputs.image_name }}
-            jchonig/${{ inputs.image_name }}
+            name=ghcr.io/jchonig/${{ inputs.image_name }}
+            name=jchonig/${{ inputs.image_name }},enable=${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
           tags: ${{ inputs.tags }}
 
       - name: Build and push
