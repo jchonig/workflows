@@ -58,3 +58,10 @@ jobs:
     permissions:
       actions: write
 ```
+
+## Dependency updates
+
+[Renovate](https://docs.renovatebot.com) (`renovate.json`) opens pull
+requests for the Actions these workflows use, pinned by digest. This
+repository has no CI of its own, and callers use `@main`, so a merged
+update takes effect in every caller's next run.
