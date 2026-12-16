@@ -80,6 +80,9 @@ in step with all of jchonig's repositories:
   while the latest completed `Vulnerability Scan` run on a
   repository's default branch failed, and is deleted once a run
   passes.
+* Each item's `Source` field, which must exist on the project, is set
+  to Renovate, Own PR, Contributor PR or Vulnerability scan, so the
+  board can be grouped into a swimlane per source.
 
 New repositories are picked up without changes to them. Items can lag
 by up to an hour; run the workflow by hand to sync now.

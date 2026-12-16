@@ -8,6 +8,9 @@
 #   draft item "Vulnerability scan failing: <repo>" on the project while
 #   its latest completed run on the default branch failed, and deletes
 #   it once a run passes.
+# - Sets each item's "Source" single-select field (Renovate, Own PR,
+#   Contributor PR or Vulnerability scan), so the board can be grouped
+#   by source. The field must exist on the project.
 #
 # Environment:
 #   OWNER          user whose repositories are swept
@@ -36,15 +39,44 @@ project () {
 }
 
 project item-list --limit 10000 --format json > "${tmp}/items.json"
+project field-list --limit 100 --format json > "${tmp}/fields.json"
+project_id=$(project view --format json --jq .id)
+source_field=$(jq -r '.fields[] | select(.name == "Source") | .id' \
+                  "${tmp}/fields.json")
+[ -n "${source_field}" ] || { echo "No Source field on the project" >&2; exit 1; }
+
+# Set an item's Source field unless it already has that value:
+# set_source <item id> <source>
+set_source () {
+    current=$(jq -r --arg id "$1" '.items[] | select(.id == $id)
+                  | .source // ""' "${tmp}/items.json")
+    if [ "${current}" != "$2" ]; then
+        option=$(jq -r --arg n "$2" '.fields[] | select(.name == "Source")
+                     | .options[] | select(.name == $n) | .id' \
+                    "${tmp}/fields.json")
+        [ -n "${option}" ] || { echo "No Source option '$2'" >&2; exit 1; }
+        gh project item-edit --id "$1" --project-id "${project_id}" \
+           --field-id "${source_field}" \
+           --single-select-option-id "${option}" > /dev/null
+    fi
+}
 
 # Open pull requests
 gh search prs --owner "${OWNER}" --state open --limit 1000 \
-   --json url --jq '.[].url' | sort > "${tmp}/open"
+   --json url,author --jq '.[] | [.url, .author.login] | @tsv' |
+    sort > "${tmp}/open-prs"
+cut -f 1 "${tmp}/open-prs" > "${tmp}/open"
 added=0
-while read -r url; do
-    project item-add --url "${url}" > /dev/null
+while IFS="$(printf '\t')" read -r url author; do
+    case "${author}" in
+        renovate\[bot\]) source="Renovate" ;;
+        "${OWNER}") source="Own PR" ;;
+        *) source="Contributor PR" ;;
+    esac
+    id=$(project item-add --url "${url}" --format json --jq .id)
+    set_source "${id}" "${source}"
     added=$((added + 1))
-done < "${tmp}/open"
+done < "${tmp}/open-prs"
 echo "Open pull requests on the project: ${added}"
 
 # Archive pull request items that are no longer open
@@ -88,10 +120,11 @@ gh repo list "${OWNER}" --no-archived --limit 1000 \
             failure)
                 if [ -z "${item}" ]; then
                     echo "Scan failing: ${repo}"
-                    project item-create --title "${title}" \
-                            --body "The latest scan of ${repo} failed: ${url}" \
-                            > /dev/null
+                    item=$(project item-create --title "${title}" \
+                               --body "The latest scan of ${repo} failed: ${url}" \
+                               --format json --jq .id)
                 fi
+                set_source "${item}" "Vulnerability scan"
                 ;;
         esac
     done
