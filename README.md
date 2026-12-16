@@ -87,7 +87,9 @@ in step with all of jchonig's repositories:
 * Every open issue, except Renovate's dependency dashboards, is on the
   project; closed issues are archived. A newly added issue's `Issue
   status` field is Bug or Enhancement when it has that label, and New
-  otherwise; the sweep never changes it after that. A board view with
+  otherwise. An issue still in New moves to Bug or Enhancement once it
+  gets that label; the sweep never changes any other status, so moves
+  made on the board stick. A board view with
   `Issue status` as its column field and the filter `is:issue` shows
   them, apart from the pull requests.
 
