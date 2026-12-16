@@ -13,9 +13,10 @@
 #   OWNER          user whose repositories are swept
 #   PROJECT        project number
 #   SCAN_WORKFLOW  scan workflow name (default: Vulnerability Scan)
-#   GH_TOKEN       classic token with the project scope; without the
-#                  repo scope only public repositories are seen. The
-#                  project belongs to the token's owner.
+#   GH_TOKEN       classic token with the project, read:org and
+#                  read:discussion scopes; without the repo scope only
+#                  public repositories are seen. The project belongs to
+#                  the token's owner.
 
 set -eu
 
