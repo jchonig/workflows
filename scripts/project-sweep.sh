@@ -10,11 +10,12 @@
 #   it once a run passes.
 #
 # Environment:
-#   OWNER          user that owns the repositories and the project
+#   OWNER          user whose repositories are swept
 #   PROJECT        project number
 #   SCAN_WORKFLOW  scan workflow name (default: Vulnerability Scan)
 #   GH_TOKEN       classic token with the project scope; without the
-#                  repo scope only public repositories are seen
+#                  repo scope only public repositories are seen. The
+#                  project belongs to the token's owner.
 
 set -eu
 
@@ -26,8 +27,11 @@ SCAN_PREFIX="Vulnerability scan failing: "
 tmp=$(mktemp -d)
 trap 'rm -rf "${tmp}"' EXIT
 
+# The project is addressed as @me: given a login, gh also looks it up
+# as an organization, and with a token that has only the project scope
+# that failed with "unknown owner type".
 project () {
-    gh project "$@" "${PROJECT}" --owner "${OWNER}"
+    gh project "$@" "${PROJECT}" --owner @me
 }
 
 project item-list --limit 10000 --format json > "${tmp}/items.json"

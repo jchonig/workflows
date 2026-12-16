@@ -85,7 +85,7 @@ New repositories are picked up without changes to them. Items can lag
 by up to an hour; run the workflow by hand to sync now.
 
 **Secret:** `PROJECT_TOKEN`, a classic personal access token with only
-the `project` scope. The workflow's own token can't write to a user's
-project. The sweep only sees public repositories: covering private
-ones would take a classic `repo` scope, which grants full write access
-to every repository.
+the `project` scope, from the user who owns the project. The
+workflow's own token can't write to a user's project. The sweep only
+sees public repositories: covering private ones would take a classic
+`repo` scope, which grants full write access to every repository.
