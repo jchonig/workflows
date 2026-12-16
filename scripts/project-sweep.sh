@@ -14,9 +14,11 @@
 # - Adds every open issue in the owner's repositories, except Renovate's
 #   dependency dashboards, and archives issue items that are no longer
 #   open. A newly added issue's "Issue status" single-select field is
-#   Bug or Enhancement when it has that label, and New otherwise; the
-#   sweep never changes it after that. The field must exist on the
-#   project, with those options.
+#   Bug or Enhancement when it has that label, and New otherwise. An
+#   issue still in New moves to Bug or Enhancement once it gets that
+#   label; the sweep never changes any other status, so moves made on
+#   the board stick. The field must exist on the project, with those
+#   options.
 #
 # Environment:
 #   OWNER          user whose repositories are swept
@@ -154,22 +156,29 @@ gh search issues --owner "${OWNER}" --state open --archived=false --limit 1000 \
     sort > "${tmp}/open-issues"
 cut -f 1 "${tmp}/open-issues" > "${tmp}/open-issue-urls"
 jq -r '.items[] | select(.content.type == "Issue")
-       | [.content.url, .id] | @tsv' "${tmp}/items.json" |
-    sort > "${tmp}/issue-items"
+       | [.content.url, .id, (.["issue status"] // "")] | @tsv' \
+   "${tmp}/items.json" | sort > "${tmp}/issue-items"
 
 issues=0
 while IFS="$(printf '\t')" read -r url labels; do
     issues=$((issues + 1))
-    if cut -f 1 "${tmp}/issue-items" | grep -qxF "${url}"; then
-        continue
-    fi
     case ",${labels}," in
         *,bug,*) status="Bug" ;;
         *,enhancement,*) status="Enhancement" ;;
         *) status="New" ;;
     esac
-    echo "Adding issue ${url} as ${status}"
-    id=$(project item-add --url "${url}" --format json --jq .id)
+    item=$(awk -F '\t' -v u="${url}" '$1 == u { print $2 "\t" $3; exit }' \
+               "${tmp}/issue-items")
+    if [ -n "${item}" ]; then
+        # Already on the project: only promote it out of New
+        current=${item#*"$(printf '\t')"}
+        [ "${current}" = "New" ] && [ "${status}" != "New" ] || continue
+        id=${item%%"$(printf '\t')"*}
+        echo "Moving issue ${url} from New to ${status}"
+    else
+        echo "Adding issue ${url} as ${status}"
+        id=$(project item-add --url "${url}" --format json --jq .id)
+    fi
     gh project item-edit --id "${id}" --project-id "${project_id}" \
        --field-id "${status_field}" \
        --single-select-option-id "$(status_option "${status}")" > /dev/null
@@ -177,7 +186,8 @@ done < "${tmp}/open-issues"
 echo "Open issues on the project: ${issues}"
 
 # Archive issue items that are no longer open
-join -t "$(printf '\t')" -v 1 "${tmp}/issue-items" "${tmp}/open-issue-urls" |
+cut -f 1,2 "${tmp}/issue-items" |
+    join -t "$(printf '\t')" -v 1 - "${tmp}/open-issue-urls" |
     while IFS="$(printf '\t')" read -r url id; do
         echo "Archiving closed issue ${url}"
         project item-archive --id "${id}" > /dev/null
