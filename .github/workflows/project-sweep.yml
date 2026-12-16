@@ -1,7 +1,7 @@
 name: Project Sweep
 
-# Keep the "Open work" project in step with open pull requests and
-# failing vulnerability scans across jchonig's repositories. See
+# Keep the "Open work" project in step with open pull requests, open
+# issues and failing vulnerability scans across jchonig's repositories. See
 # scripts/project-sweep.sh.
 
 on:

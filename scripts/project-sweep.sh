@@ -1,6 +1,6 @@
 #!/bin/sh
-# Sync a GitHub Project with the owner's open pull requests and failing
-# vulnerability scans.
+# Sync a GitHub Project with the owner's open pull requests, open issues
+# and failing vulnerability scans. Archived repositories are skipped.
 #
 # - Adds every open pull request in the owner's repositories to the
 #   project, and archives pull request items that are no longer open.
@@ -11,6 +11,12 @@
 # - Sets each item's "Source" single-select field (Renovate, Own PR,
 #   Contributor PR or Vulnerability scan), so the board can be grouped
 #   by source. The field must exist on the project.
+# - Adds every open issue in the owner's repositories, except Renovate's
+#   dependency dashboards, and archives issue items that are no longer
+#   open. A newly added issue's "Issue status" single-select field is
+#   Bug or Enhancement when it has that label, and New otherwise; the
+#   sweep never changes it after that. The field must exist on the
+#   project, with those options.
 #
 # Environment:
 #   OWNER          user whose repositories are swept
@@ -62,7 +68,7 @@ set_source () {
 }
 
 # Open pull requests
-gh search prs --owner "${OWNER}" --state open --limit 1000 \
+gh search prs --owner "${OWNER}" --state open --archived=false --limit 1000 \
    --json url,author --jq '.[] | [.url, .author.login] | @tsv' |
     sort > "${tmp}/open-prs"
 cut -f 1 "${tmp}/open-prs" > "${tmp}/open"
@@ -127,4 +133,52 @@ gh repo list "${OWNER}" --no-archived --limit 1000 \
                 set_source "${item}" "Vulnerability scan"
                 ;;
         esac
+    done
+
+# Open issues
+status_field=$(jq -r '.fields[] | select(.name == "Issue status") | .id' \
+                  "${tmp}/fields.json")
+[ -n "${status_field}" ] || { echo "No Issue status field on the project" >&2; exit 1; }
+status_option () {
+    option=$(jq -r --arg n "$1" '.fields[] | select(.name == "Issue status")
+                 | .options[] | select(.name == $n) | .id' \
+                "${tmp}/fields.json")
+    [ -n "${option}" ] || { echo "No Issue status option '$1'" >&2; exit 1; }
+    echo "${option}"
+}
+
+gh search issues --owner "${OWNER}" --state open --archived=false --limit 1000 \
+   --json url,author,labels \
+   --jq '.[] | select(.author.login != "renovate[bot]")
+         | [.url, ([.labels[].name | ascii_downcase] | join(","))] | @tsv' |
+    sort > "${tmp}/open-issues"
+cut -f 1 "${tmp}/open-issues" > "${tmp}/open-issue-urls"
+jq -r '.items[] | select(.content.type == "Issue")
+       | [.content.url, .id] | @tsv' "${tmp}/items.json" |
+    sort > "${tmp}/issue-items"
+
+issues=0
+while IFS="$(printf '\t')" read -r url labels; do
+    issues=$((issues + 1))
+    if cut -f 1 "${tmp}/issue-items" | grep -qxF "${url}"; then
+        continue
+    fi
+    case ",${labels}," in
+        *,bug,*) status="Bug" ;;
+        *,enhancement,*) status="Enhancement" ;;
+        *) status="New" ;;
+    esac
+    echo "Adding issue ${url} as ${status}"
+    id=$(project item-add --url "${url}" --format json --jq .id)
+    gh project item-edit --id "${id}" --project-id "${project_id}" \
+       --field-id "${status_field}" \
+       --single-select-option-id "$(status_option "${status}")" > /dev/null
+done < "${tmp}/open-issues"
+echo "Open issues on the project: ${issues}"
+
+# Archive issue items that are no longer open
+join -t "$(printf '\t')" -v 1 "${tmp}/issue-items" "${tmp}/open-issue-urls" |
+    while IFS="$(printf '\t')" read -r url id; do
+        echo "Archiving closed issue ${url}"
+        project item-archive --id "${id}" > /dev/null
     done
