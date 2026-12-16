@@ -65,3 +65,27 @@ jobs:
 requests for the Actions these workflows use, pinned by digest. This
 repository has no CI of its own, and callers use `@main`, so a merged
 update takes effect in every caller's next run.
+
+---
+
+### project-sweep
+
+Not a reusable workflow: it runs hourly in this repository and keeps
+the [Open work](https://github.com/users/jchonig/projects/1) project
+in step with all of jchonig's repositories:
+
+* Every open pull request, Renovate's included, is on the project;
+  pull requests that are merged or closed are archived.
+* A draft item "Vulnerability scan failing: `<repo>`" is on the project
+  while the latest completed `Vulnerability Scan` run on a
+  repository's default branch failed, and is deleted once a run
+  passes.
+
+New repositories are picked up without changes to them. Items can lag
+by up to an hour; run the workflow by hand to sync now.
+
+**Secret:** `PROJECT_TOKEN`, a classic personal access token with only
+the `project` scope. The workflow's own token can't write to a user's
+project. The sweep only sees public repositories: covering private
+ones would take a classic `repo` scope, which grants full write access
+to every repository.
