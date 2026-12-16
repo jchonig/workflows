@@ -80,12 +80,20 @@ in step with all of jchonig's repositories:
   while the latest completed `Vulnerability Scan` run on a
   repository's default branch failed, and is deleted once a run
   passes.
-* Each item's `Source` field, which must exist on the project, is set
-  to Renovate, Own PR, Contributor PR or Vulnerability scan, so the
-  board can be grouped into a swimlane per source.
+* Each pull request's and scan item's `Source` field, which must exist
+  on the project, is set to Renovate, Own PR, Contributor PR or
+  Vulnerability scan, so the board can be grouped into a swimlane per
+  source.
+* Every open issue, except Renovate's dependency dashboards, is on the
+  project; closed issues are archived. A newly added issue's `Issue
+  status` field is Bug or Enhancement when it has that label, and New
+  otherwise; the sweep never changes it after that. A board view with
+  `Issue status` as its column field and the filter `is:issue` shows
+  them, apart from the pull requests.
 
-New repositories are picked up without changes to them. Items can lag
-by up to an hour; run the workflow by hand to sync now.
+Archived repositories are skipped. New repositories are picked up
+without changes to them. Items can lag by up to an hour; run the
+workflow by hand to sync now.
 
 **Secret:** `PROJECT_TOKEN`, a classic personal access token with the
 `project`, `read:org` and `read:discussion` scopes, from the user who
